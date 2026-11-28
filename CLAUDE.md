@@ -511,7 +511,7 @@ plage (une webcam validée à l'aveugle, comme Flamands). Témoin : Mac `~/sarga
 
 **Deuxième webcam cherchée le 2026-11-23 : aucune des caméras déjà capturées ne convient.** `Aeroport` et
 `Col_Tourmente` ne montrent pas la mer. `Rade_Gustavia` rend une image noire 247 jours sur 247 depuis mars (le flux
-est mort, la capture continue à vide). `Port_Gustavia` est la seule à montrer de l'eau : 40 images (les 20 jours
+est mort ; caméra retirée de la capture le 2026-11-28, anciennes images conservées). `Port_Gustavia` est la seule à montrer de l'eau : 40 images (les 20 jours
 « radeaux » de Flamands et 20 jours « rien » tirés au sort entre le 20/03 et le 15/08), recadrées sur l'eau,
 anonymisées et jugées à l'aveugle : 0 image sur 40 avec des sargasses. Le port est sous le vent, la caméra est
 loin (nappe visible à partir de 5 à 10 m dans le port, 30 à 50 m dans la rade). Sans jour positif il n'y a rien à

@@ -16,7 +16,8 @@ CAMERAS = [
     {"name": "Aeroport",            "key": "st-barth-avions-decollage",  "island": "Saint-Barth",  "url": YT_THUMB.format(yt_id="3PQNnVqrJEw")},
     {"name": "Port_Gustavia",       "key": "st-barth-port-gustavia",     "island": "Saint-Barth",  "url": YT_THUMB.format(yt_id="zaXzE6ZJAE8")},
     {"name": "Col_Tourmente",       "key": "st-barth-col-tourmente",     "island": "Saint-Barth",  "url": YT_THUMB.format(yt_id="15pVqwQb7A0")},
-    {"name": "Rade_Gustavia",       "key": "st-barth-rade-gustavia",     "island": "Saint-Barth",  "url": YT_THUMB.format(yt_id="jBEtwmuJPLA")},
+    # Rade_Gustavia : retirée le 2026-11-28. Le flux YouTube (jBEtwmuJPLA) rend une image noire chaque jour depuis mars 2026.
+    # Les anciennes images restent dans captures/Saint-Barth/Rade_Gustavia/.
     {"name": "Flamand_Beach",       "key": "st-barth-flamand-beach",     "island": "Saint-Barth",  "url": YT_THUMB.format(yt_id="DATTZ-F82Zk")},
     # Baie_Saint-Jean : remise le 2026-11-23 (flux YouTube vivant). Vue haute sur la baie, candidate comme
     # deuxième vérité webcam : on accumule des images, à valider à l’aveugle avant tout usage.

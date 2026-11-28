@@ -518,7 +518,7 @@ loin (nappe visible à partir de 5 à 10 m dans le port, 30 à 50 m dans la rade
 valider. Étendre la note à une autre plage demande donc une NOUVELLE source d'images, sur une plage au vent.
 Recherche de webcams publiques faite le même jour : aucune à Toiny, Grand ou Petit Cul-de-Sac, Marigot, Lorient,
 Saline ou Gouverneur. Seule piste nouvelle : « SBH Baie de St-Jean » (St-Barth LiveCam, YouTube `hb_nPVSnNqw`), vue
-haute sur la baie avec beaucoup d’eau, flux vivant le 23/11, sans archive. Capturée chaque jour à 14h UTC depuis le 2026-11-24 (`Baie_Saint-Jean`) ;
+haute sur la baie avec beaucoup d’eau, flux vivant le 23/11, sans archive. Capturée chaque jour à 14h UTC depuis le 2026-11-24 (`Baie_Saint-Jean`) ; premier regard le 2026-11-28 : images de jour fraîches, eau lisible, aucune sargasse (hors saison), sable presque partout caché (on verra des radeaux sur l’eau, pas un échouage) ; test à l’aveugle à faire quand il y aura des images avec sargasses ;
 à valider à l’aveugle après une saison d’images avant de s’en servir.
 Témoin : Mac `~/sargassum-temoins/2026-11-23-deuxieme-webcam/`.
 

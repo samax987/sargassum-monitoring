@@ -522,6 +522,14 @@ haute sur la baie avec beaucoup d’eau, flux vivant le 23/11, sans archive. Cap
 à valider à l’aveugle après une saison d’images avant de s’en servir.
 Témoin : Mac `~/sargassum-temoins/2026-11-23-deuxieme-webcam/`.
 
+**Webcams surveillées depuis le 2026-11-28.** `sargassum_healthcheck.py` a un 8e contrôle `webcams` pour
+`Flamand_Beach` et `Baie_Saint-Jean` (liste `WEBCAMS_SURVEILLEES`) : image du jour absente, noire ou unie (écart-type
+des gris < 10 ; mesuré : rade morte 2,4 à 2,8, pire image réelle 19,3), figée (identique à la veille) ou illisible.
+Il n’est en échec que de 14h30 à 20h30 UTC : UNE alerte Telegram par jour tant que la panne dure, au lieu d’une
+toutes les 6 h. Hors fenêtre, le problème reste visible avec `--status` (préfixe ⚠️) et aucun « système rétabli »
+n’est envoyé si la dernière alerte ne portait que sur les webcams. Raison : la rade de Gustavia a enregistré une
+image noire pendant 8 mois sans que rien ne le signale.
+
 ---
 
 ### Constats satellite du 2026-11-09 (rien changé en prod)

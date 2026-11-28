@@ -75,3 +75,80 @@ def test_note_vent_table_absente_ou_vide_declenche(tmp_path):
 
 def test_note_vent_est_branchee():
     assert any(f is hc.check_note_vent for _, f, _ in hc.CHECKS)
+
+
+# ── Controle des webcams (check_webcams) ──────────────────────────────────────
+
+from PIL import Image
+
+
+def _image(chemin, noire: bool = False, graine: int = 1) -> None:
+    """Ecrit une image de test : noire, ou un degrade contraste (different selon la graine)."""
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    im = Image.new("L", (64, 64), 20)
+    if not noire:
+        im.putdata([(x * graine * 7 + y * 3) % 256 for y in range(64) for x in range(64)])
+    im.save(chemin, "JPEG")
+
+
+@pytest.fixture
+def cams(tmp_path, monkeypatch):
+    """Dossier de captures vide, une seule camera surveillee, horloge fixee a 15h00 UTC le 10/06."""
+    monkeypatch.setattr(hc, "CAPTURES_DIR", tmp_path)
+    monkeypatch.setattr(hc, "WEBCAMS_SURVEILLEES", [("Ile", "Cam")])
+    monkeypatch.setattr(hc, "now_utc", lambda: datetime(2026, 6, 10, 15, 0, tzinfo=timezone.utc))
+    return tmp_path / "Ile" / "Cam"
+
+
+def test_webcam_saine(cams):
+    _image(cams / "2026-06-09" / "2026-06-09_14-00.jpg", graine=1)
+    _image(cams / "2026-06-10" / "2026-06-10_14-00.jpg", graine=2)
+    assert hc.check_webcams()[0] is True
+
+
+def test_webcam_image_du_jour_absente(cams):
+    _image(cams / "2026-06-09" / "2026-06-09_14-00.jpg")
+    ok, msg = hc.check_webcams()
+    assert ok is False and "pas d'image du 2026-06-10" in msg
+
+
+def test_webcam_avant_la_capture_on_attend_celle_de_la_veille(cams, monkeypatch):
+    # A 13h00 UTC la capture du jour n'a pas encore eu lieu : l'image d'hier suffit
+    _image(cams / "2026-06-09" / "2026-06-09_14-00.jpg")
+    monkeypatch.setattr(hc, "now_utc", lambda: datetime(2026, 6, 10, 13, 0, tzinfo=timezone.utc))
+    assert hc.check_webcams() == (True, "OK (1 cameras, derniere image lisible)")
+
+
+def test_webcam_noire(cams):
+    _image(cams / "2026-06-10" / "2026-06-10_14-00.jpg", noire=True)
+    ok, msg = hc.check_webcams()
+    assert ok is False and "noire" in msg
+
+
+def test_webcam_figee(cams):
+    _image(cams / "2026-06-09" / "2026-06-09_14-00.jpg", graine=3)
+    _image(cams / "2026-06-10" / "2026-06-10_14-00.jpg", graine=3)
+    ok, msg = hc.check_webcams()
+    assert ok is False and "figee" in msg
+
+
+def test_webcam_fichier_illisible(cams):
+    f = cams / "2026-06-10" / "2026-06-10_14-00.jpg"
+    f.parent.mkdir(parents=True)
+    f.write_bytes(b"pas une image")
+    ok, msg = hc.check_webcams()
+    assert ok is False and "illisible" in msg
+
+
+def test_webcam_hors_fenetre_rappel_sans_alerte(cams, monkeypatch):
+    # A 21h00 UTC la panne dure toujours, mais on n'alerte plus : le message garde le probleme
+    _image(cams / "2026-06-10" / "2026-06-10_14-00.jpg", noire=True)
+    monkeypatch.setattr(hc, "now_utc", lambda: datetime(2026, 6, 10, 21, 0, tzinfo=timezone.utc))
+    ok, msg = hc.check_webcams()
+    assert ok is True and msg.startswith(hc.RAPPEL) and "noire" in msg
+
+
+def test_retablissement_cite_le_probleme_qui_demeure():
+    assert "Toutes les verifications sont OK" in hc.format_recovery([])
+    msg = hc.format_recovery([{"label": "Webcams", "msg": "⚠️ Cam : image noire"}])
+    assert "Toutes les verifications sont OK" not in msg and "image noire" in msg

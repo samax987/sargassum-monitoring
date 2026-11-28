@@ -18,6 +18,8 @@ Verifications
      (ecrit par sargassum_run_linux.sh a chaque simulation ratee, jamais efface)
   6. Note en parallele : note_vent_parallele.created_at < 50h
      (sarga_note_vent.py, cron quotidien 13h40 UTC ; experience jamais affichee)
+  7. Webcams de verite : l'image du jour existe, n'est ni noire ni figee
+     (capture a 14h00 UTC ; alerte une fois par jour, entre 14h30 et 20h30 UTC)
 
 Usage
 -----
@@ -39,6 +41,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
+from PIL import Image, ImageStat
 
 
 # ── Configuration ──────────────────────────────────────────────────────────────
@@ -65,6 +68,19 @@ ECHECS_SIM_LOG = Path(__file__).parent / "logs" / "echecs_simulation.log"
 # passage reussi suivant. Avant le 2026-11-14 il fallait ~4 echecs de suite
 # (derive de plus de 24 h) pour qu'une alerte parte.
 ECHEC_SIM_FENETRE_H = 6
+
+# ── Webcams ──
+CAPTURES_DIR = Path(__file__).parent / "captures"
+# Seules les cameras qui servent (ou serviront) de verite terrain sont surveillees.
+WEBCAMS_SURVEILLEES = [("Saint-Barth", "Flamand_Beach"), ("Saint-Barth", "Baie_Saint-Jean")]
+# Ecart-type des gris sous lequel l'image est « noire ou unie ». Mesure le 2026-11-28 sur
+# 256 images par camera : rade de Gustavia morte = 2,4 a 2,8 ; pire image reelle = 19,3.
+WEBCAM_CONTRASTE_MIN = 10.0
+# La capture tourne a 14h00 UTC. Un probleme n'est « en echec » que de 14h30 a 20h30 UTC :
+# cela donne UNE alerte par jour tant que la panne dure, au lieu d'une toutes les 6 h.
+# Le reste du temps le probleme reste affiche (--status) avec le prefixe RAPPEL.
+WEBCAM_FENETRE_UTC = (14.5, 20.5)
+RAPPEL = "⚠️"
 
 # URL du dashboard a verifier
 DASHBOARD_URL = "http://localhost:8501/_stcore/health"
@@ -228,6 +244,40 @@ def check_note_vent(conn: sqlite3.Connection) -> tuple[bool, str]:
     return True, f"OK ({age_h:.1f}h)"
 
 
+def _probleme_webcam(ile: str, nom: str) -> str | None:
+    """Renvoie le probleme de la derniere image d'une camera, ou None si elle est saine."""
+    # Avant 14h30 UTC l'image attendue est celle de la veille
+    attendu = (now_utc() - timedelta(hours=WEBCAM_FENETRE_UTC[0])).strftime("%Y-%m-%d")
+    images = sorted((CAPTURES_DIR / ile / nom).glob("*/*.jpg"), key=lambda f: f.name)
+    if not images or images[-1].name[:10] < attendu:
+        derniere = images[-1].name[:10] if images else "aucune"
+        return f"pas d'image du {attendu} (derniere : {derniere})"
+    try:
+        with Image.open(images[-1]) as im:
+            contraste = ImageStat.Stat(im.convert("L")).stddev[0]
+    except Exception as e:   # fichier tronque ou qui n'est pas une image
+        return f"image illisible ({type(e).__name__})"
+    if contraste < WEBCAM_CONTRASTE_MIN:
+        return f"image noire ou unie (contraste {contraste:.1f}, seuil {WEBCAM_CONTRASTE_MIN:.0f})"
+    veille = [f for f in images if f.name[:10] < images[-1].name[:10]]
+    if veille and veille[-1].read_bytes() == images[-1].read_bytes():
+        return f"image figee (identique a celle du {veille[-1].name[:10]})"
+    return None
+
+
+def check_webcams() -> tuple[bool, str]:
+    """Verifie l'image du jour des webcams de verite : presente, ni noire, ni figee."""
+    problemes = [f"{nom} : {pb}" for ile, nom in WEBCAMS_SURVEILLEES
+                 if (pb := _probleme_webcam(ile, nom))]
+    if not problemes:
+        return True, f"OK ({len(WEBCAMS_SURVEILLEES)} cameras, derniere image lisible)"
+    texte = " ; ".join(problemes)
+    heure = now_utc().hour + now_utc().minute / 60
+    if WEBCAM_FENETRE_UTC[0] <= heure < WEBCAM_FENETRE_UTC[1]:
+        return False, texte
+    return True, f"{RAPPEL} {texte} (rappel chaque jour apres 14h30 UTC)"
+
+
 def check_dashboard() -> tuple[bool, str]:
     """Verifie que le dashboard Streamlit repond."""
     try:
@@ -247,6 +297,7 @@ CHECKS = [
     ('sim_echec', check_sim_failure,  'Echec de simulation (dernier passage)'),
     ('dashboard', check_dashboard,    'Dashboard Streamlit :8501'),
     ('note_vent', check_note_vent,    'Note en parallele Flamands (sarga_note_vent.py)'),
+    ('webcams',   check_webcams,      'Webcams de verite (image du jour)'),
 ]
 
 
@@ -291,11 +342,19 @@ def format_alert(failures: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def format_recovery() -> str:
-    """Message de retablissement quand tout repasse OK."""
+def format_recovery(rappels: list[dict] | None = None) -> str:
+    """Message de retablissement quand tout repasse OK.
+
+    `rappels` : controles hors fenetre d'alerte mais toujours en panne (webcams).
+    On les cite pour ne pas annoncer « tout est OK » a tort."""
+    if rappels:
+        corps = ("Plus aucune alerte active. Un probleme connu demeure :\n"
+                 + "\n".join(f"  {r['label']} : {r['msg']}" for r in rappels))
+    else:
+        corps = "Toutes les verifications sont OK."
     return (
         "✅ <b>SARGASSUM — Systeme retabli</b>\n\n"
-        "Toutes les verifications sont OK.\n\n"
+        f"{corps}\n\n"
         f"🕐 {now_utc().strftime('%d/%m %H:%M UTC')}"
     )
 
@@ -340,7 +399,7 @@ def run_checks(verbose: bool = True) -> tuple[list[dict], list[dict]]:
 
     for key, func, label in CHECKS:
         # Les checks DB prennent conn, les autres rien
-        if func in (check_dashboard, check_sim_failure):
+        if func in (check_dashboard, check_sim_failure, check_webcams):
             ok, msg = func()
         else:
             ok, msg = func(conn)
@@ -403,9 +462,14 @@ def main():
             WHERE sent_at IS NOT NULL ORDER BY id DESC LIMIT 1
         """)
         last = cur.fetchone()
-        if last and last[0] == 'fail':
+        rappels = [o for o in oks if o['msg'].startswith(RAPPEL)]
+        # Si la derniere alerte ne portait QUE sur les webcams et que la panne dure,
+        # rien n'est retabli : on se tait, le rappel repartira demain a 14h30 UTC.
+        webcams_seules = bool(rappels) and last is not None and \
+            last[1] == hashlib.md5(b"webcams").hexdigest()
+        if last and last[0] == 'fail' and not webcams_seules:
             # Le precedent etait en fail → on annonce le retablissement
-            msg = format_recovery()
+            msg = format_recovery(rappels)
             if send_telegram(msg):
                 sent_at = now_utc().isoformat()
                 print("  → Telegram recovery envoye")
